@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TNPSC 5000+ Question Bank | AI-Powered</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Noto+Serif+Tamil:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+  @keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes shimmer { 0%{background-position:-200% center} 100%{background-position:200% center} }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  @keyframes slideQ { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:translateX(0)} }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:#080810; font-family:'Sora',sans-serif; color:#f1f5f9; }
+  ::-webkit-scrollbar{width:4px} ::-webkit-scrollbar-track{background:#0d1117} ::-webkit-scrollbar-thumb{background:#2d2d4e;border-radius:4px}
+  button { font-family:'Sora',sans-serif; }
+  .toast {
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+    color:#fff; padding:10px 24px; border-radius:30px; font-size:14px;
+    font-weight:600; z-index:9999; box-shadow:0 8px 32px rgba(0,0,0,.4);
+    animation:fadeUp .3s ease;
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<!-- React + ReactDOM CDN -->
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<!-- Babel for JSX in browser -->
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ── CONSTANTS ─────────────────────────────────────────────────────────────────
+const SUBJECTS = [
+  { id:"tamil_lang", label:"Tamil Language & Literature", icon:"ஆ", color:"#f97316", bg:"#f9731618" },
+  { id:"history",    label:"Indian & TN History",         icon:"🏛", color:"#a78bfa", bg:"#a78bfa18" },
+  { id:"polity",     label:"Indian Polity",               icon:"⚖",  color:"#38bdf8", bg:"#38bdf818" },
+  { id:"economy",    label:"Indian Economy",              icon:"📈", color:"#34d399", bg:"#34d39918" },
+  { id:"geography",  label:"Geography",                   icon:"🌏", color:"#fb923c", bg:"#fb923c18" },
+  { id:"science",    label:"Science & Technology",        icon:"🔬", color:"#e879f9", bg:"#e879f918" },
+  { id:"environment",label:"Environment & Ecology",       icon:"🌿", color:"#4ade80", bg:"#4ade8018" },
+  { id:"current",    label:"Current Affairs",             icon:"📰", color:"#f43f5e", bg:"#f43f5e18" },
+  { id:"aptitude",   label:"Mental Ability & Aptitude",  icon:"🧠", color:"#fbbf24", bg:"#fbbf2418" },
+  { id:"english",    label:"General English",             icon:"📚", color:"#67e8f9", bg:"#67e8f918" },
+];
+const DIFFICULTY = ["Easy","Medium","Hard"];
+const MODES = [
+  { id:"quick",   label:"Quick 10",    icon:"⚡", desc:"10 questions · 10 min",  count:10,  time:600  },
+  { id:"subject", label:"Subject Test",icon:"📖", desc:"25 questions · 25 min",  count:25,  time:1500 },
+  { id:"mock",    label:"Full Mock",   icon:"🏆", desc:"100 questions · 90 min", count:100, time:5400 },
+  { id:"speed",   label:"Speed Round", icon:"🔥", desc:"20 questions · 8 min",   count:20,  time:480  },
+];
+
+// ── LOCAL STORAGE HELPERS (Blogger-compatible) ─────────────────────────────
+const safeGet = (key) => { try { const v=localStorage.getItem(key); return v?JSON.parse(v):null; } catch { return null; } };
+const safeSet = (key,val) => { try { localStorage.setItem(key,JSON.stringify(val)); } catch {} };
+
+// ── COMPONENTS ────────────────────────────────────────────────────────────────
+function CircleProgress({ pct, size=80, stroke=7, color="#f97316", children }) {
+  const r = (size-stroke)/2;
+  const circ = 2*Math.PI*r;
+  return (
+    <div style={{position:"relative",width:size,height:size,display:"inline-flex",alignItems:"center",justifyContent:"center"}}>
+      <svg width={size} height={size} style={{transform:"rotate(-90deg)",position:"absolute"}}>
+        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="#ffffff0d" strokeWidth={stroke}/>
+        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={stroke}
+          strokeDasharray={circ} strokeDashoffset={circ*(1-pct/100)}
+          strokeLinecap="round" style={{transition:"stroke-dashoffset 1s cubic-bezier(.4,0,.2,1)"}}/>
+      </svg>
+      <div style={{position:"relative",zIndex:1}}>{children}</div>
+    </div>
+  );
+}
+
+function Counter({ target, duration=1200, style }) {
+  const [val,setVal] = useState(0);
+  useEffect(()=>{
+    let start=null;
+    const step=(ts)=>{
+      if(!start)start=ts;
+      const p=Math.min((ts-start)/duration,1);
+      setVal(Math.floor(p*target));
+      if(p<1)requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  },[target]);
+  return <span style={style}>{val.toLocaleString()}</span>;
+}
+
+function MiniBar({ label, correct, total, color }) {
+  const pct = total>0?(correct/total)*100:0;
+  return (
+    <div style={{marginBottom:10}}>
+      <div style={{display:"flex",justifyContent:"space-between",fontSize:12,marginBottom:4,color:"#cbd5e1"}}>
+        <span>{label}</span><span style={{color}}>{correct}/{total}</span>
+      </div>
+      <div style={{height:6,background:"#ffffff0d",borderRadius:99}}>
+        <div style={{height:"100%",width:`${pct}%`,background:`linear-gradient(90deg,${color},${color}99)`,borderRadius:99,transition:"width 1.2s cubic-bezier(.4,0,.2,1)"}}/>
+      </div>
+    </div>
+  );
+}
+
+function Toast({ msg, ok }) {
+  return <div className="toast" style={{background:ok?"#16a34a":"#dc2626"}}>{msg}</div>;
+}
+
+// ── API KEY MODAL ─────────────────────────────────────────────────────────────
+function ApiKeyModal({ onSave }) {
+  const [key,setKey] = useState(safeGet("openrouter_key")||"");
+  return (
+    <div style={{position:"fixed",inset:0,background:"#000000cc",display:"flex",alignItems:"center",justifyContent:"center",zIndex:1000,padding:24}}>
+      <div style={{background:"#0d1117",border:"1px solid #1e1e3a",borderRadius:24,padding:36,maxWidth:460,width:"100%",animation:"fadeUp .4s ease"}}>
+        <div style={{fontSize:32,textAlign:"center",marginBottom:12}}>🔑</div>
+        <h2 style={{textAlign:"center",fontSize:20,fontWeight:800,marginBottom:8}}>OpenRouter API Key</h2>
+        <p style={{textAlign:"center",color:"#64748b",fontSize:13,marginBottom:24}}>
+          Enter your OpenRouter key to power AI question generation.<br/>
+          Get one free at <a href="https://openrouter.ai/keys" target="_blank" style={{color:"#f97316"}}>openrouter.ai/keys</a>
+        </p>
+        <input
+          type="password"
+          value={key}
+          onChange={e=>setKey(e.target.value)}
+          placeholder="sk-or-v1-..."
+          style={{width:"100%",padding:"14px 16px",background:"#080810",border:"1px solid #334155",borderRadius:12,color:"#f1f5f9",fontSize:14,outline:"none",marginBottom:16,fontFamily:"'Sora',sans-serif"}}
+        />
+        <div style={{fontSize:11,color:"#475569",marginBottom:20,textAlign:"center"}}>
+          🔒 Stored only in your browser's localStorage. Never sent anywhere except OpenRouter.
+        </div>
+        <button
+          onClick={()=>{ if(key.trim()){safeSet("openrouter_key",key.trim());onSave(key.trim());} }}
+          disabled={!key.trim()}
+          style={{width:"100%",padding:"14px",background:key.trim()?"linear-gradient(135deg,#f97316,#f59e0b)":"#1e1e3a",border:"none",borderRadius:12,color:key.trim()?"#fff":"#475569",fontSize:15,fontWeight:800,cursor:key.trim()?"pointer":"not-allowed"}}>
+          Save & Continue
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── MAIN APP ──────────────────────────────────────────────────────────────────
+function TNPSCApp() {
+  const [phase,setPhase]       = useState("dashboard");
+  const [mode,setMode]         = useState(null);
+  const [selSubjects,setSelSubjects] = useState(SUBJECTS.map(s=>s.id));
+  const [selDiff,setSelDiff]   = useState(["Easy","Medium","Hard"]);
+  const [questions,setQuestions]= useState([]);
+  const [current,setCurrent]   = useState(0);
+  const [answers,setAnswers]   = useState([]);
+  const [timeLeft,setTimeLeft] = useState(0);
+  const [loading,setLoading]   = useState(false);
+  const [loadMsg,setLoadMsg]   = useState("");
+  const [toast,setToast]       = useState(null);
+  const [stats,setStats]       = useState({total:0,correct:0,sessions:0,streak:0,bySubject:{}});
+  const [history,setHistory]   = useState([]);
+  const [showReview,setShowReview] = useState(false);
+  const [animQ,setAnimQ]       = useState(false);
+  const [apiKey,setApiKey]     = useState(safeGet("openrouter_key")||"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");
+  const [showKeyModal,setShowKeyModal] = useState(false);
+  const timerRef = useRef(null);
+
+  // Load persisted stats
+  useEffect(()=>{
+    const s=safeGet("tnpsc_stats");
+    const h=safeGet("tnpsc_history");
+    if(s)setStats(s);
+    if(h)setHistory(h);
+  },[]);
+
+  const showToast=(msg,ok=true)=>{ setToast({msg,ok}); setTimeout(()=>setToast(null),2500); };
+
+  // Timer
+  useEffect(()=>{
+    if(phase==="test"&&timeLeft>0){
+      timerRef.current=setTimeout(()=>setTimeLeft(t=>t-1),1000);
+    } else if(phase==="test"&&timeLeft===0&&questions.length>0){
+      handleSubmit(true);
+    }
+    return ()=>clearTimeout(timerRef.current);
+  },[phase,timeLeft,questions.length]);
+
+  // Q animation
+  useEffect(()=>{
+    setAnimQ(true);
+    const t=setTimeout(()=>setAnimQ(false),400);
+    return ()=>clearTimeout(t);
+  },[current]);
+
+  // ── GENERATE QUESTIONS VIA OPENROUTER ──────────────────────────────────────
+  const generateQuestions = useCallback(async (modeObj,subjects,diffs) => {
+    const key = safeGet("openrouter_key")||apiKey;
+    if(!key){ setShowKeyModal(true); return; }
+
+    setLoading(true);
+    setLoadMsg("AI Question Engine Initialising…");
+    const total=modeObj.count;
+    const perBatch=5;
+    const batches=Math.ceil(total/perBatch);
+    let allQ=[];
+
+    const subjectNames=SUBJECTS.filter(s=>subjects.includes(s.id)).map(s=>s.label);
+    if(subjectNames.length===0){ showToast("Select at least one subject!",false); setLoading(false); return; }
+
+    for(let b=0;b<batches;b++){
+      const need=Math.min(perBatch,total-allQ.length);
+      setLoadMsg(`Generating questions… ${allQ.length+need}/${total}`);
+      const subj=subjectNames[b%subjectNames.length];
+      const diff=diffs[b%diffs.length]||"Medium";
+
+      try {
+        const resp = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method:"POST",
+          headers:{
+            "Content-Type":"application/json",
+            "Authorization":`Bearer ${key}`,
+            "HTTP-Referer":"https://tnpsc-quiz.blogspot.com",
+            "X-Title":"TNPSC Question Bank"
+          },
+          body:JSON.stringify({
+            model:"anthropic/claude-sonnet-4-5",
+            max_tokens:1000,
+            messages:[{
+              role:"user",
+              content:`Generate exactly ${need} TNPSC exam MCQ questions for subject: "${subj}", difficulty: "${diff}".
+Return ONLY a JSON array (no markdown, no backticks) like:
+[{"q":"Question text","opts":["A","B","C","D"],"ans":0,"subject":"${subj}","diff":"${diff}","exp":"Brief explanation"}]
+- ans is 0-indexed correct option index.
+- Questions must be factual, TNPSC relevant, not repeated.
+- Mix of topics within the subject.`
+            }]
+          })
+        });
+        const data=await resp.json();
+        if(data.error){ throw new Error(data.error.message||"API error"); }
+        const raw=data.choices?.[0]?.message?.content||"[]";
+        const clean=raw.replace(/```json|```/g,"").trim();
+        const parsed=JSON.parse(clean);
+        parsed.forEach((q,i)=>{
+          allQ.push({...q,id:allQ.length+i+1,subject:q.subject||subj,diff:q.diff||diff});
+        });
+      } catch(e) {
+        console.warn("API error:",e.message);
+        for(let i=0;i<need;i++){
+          allQ.push({
+            id:allQ.length+1,
+            q:`TNPSC Sample: Which of the following relates to ${subj}?`,
+            opts:["Option A","Option B","Option C","Option D"],
+            ans:0, subject:subj, diff,
+            exp:"Generated placeholder question."
+          });
+        }
+      }
+    }
+
+    setQuestions(allQ);
+    setAnswers(Array(allQ.length).fill(null));
+    setTimeLeft(modeObj.time);
+    setLoading(false);
+    setPhase("test");
+  },[apiKey]);
+
+  // ── SUBMIT ─────────────────────────────────────────────────────────────────
+  const handleSubmit = useCallback((auto=false)=>{
+    clearTimeout(timerRef.current);
+    const correct=answers.filter((a,i)=>a===questions[i]?.ans).length;
+    const pct=Math.round((correct/questions.length)*100);
+
+    const newStats={...stats};
+    newStats.total=(newStats.total||0)+questions.length;
+    newStats.correct=(newStats.correct||0)+correct;
+    newStats.sessions=(newStats.sessions||0)+1;
+    newStats.streak=pct>=60?(newStats.streak||0)+1:0;
+    if(!newStats.bySubject)newStats.bySubject={};
+    questions.forEach((q,i)=>{
+      const s=q.subject;
+      if(!newStats.bySubject[s])newStats.bySubject[s]={c:0,t:0};
+      newStats.bySubject[s].t++;
+      if(answers[i]===q.ans)newStats.bySubject[s].c++;
+    });
+    setStats(newStats);
+    safeSet("tnpsc_stats",newStats);
+
+    const rec={date:new Date().toLocaleDateString("en-IN"),mode:mode?.label,score:correct,total:questions.length,pct};
+    const newHistory=[rec,...(history||[])].slice(0,20);
+    setHistory(newHistory);
+    safeSet("tnpsc_history",newHistory);
+
+    setPhase("result");
+    showToast(auto?"⏰ Time Up! Test Submitted":"✅ Test Submitted!");
+  },[answers,questions,stats,history,mode]);
+
+  const score=answers.filter((a,i)=>a===questions[i]?.ans).length;
+  const skipped=answers.filter(a=>a===null).length;
+  const wrong=questions.length-score-skipped;
+  const pct=questions.length>0?Math.round((score/questions.length)*100):0;
+  const fmt=s=>`${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
+  const urgent=timeLeft<=120&&timeLeft>0;
+  const answered=answers.filter(a=>a!==null).length;
+  const globalPct=stats.total>0?Math.round((stats.correct/stats.total)*100):0;
+
+  // ── LOADING ────────────────────────────────────────────────────────────────
+  if(loading) return (
+    <div style={{minHeight:"100vh",background:"#080810",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:32}}>
+      <div style={{width:80,height:80,border:"3px solid #f9731620",borderTop:"3px solid #f97316",borderRadius:"50%",animation:"spin 1s linear infinite"}}/>
+      <div style={{textAlign:"center"}}>
+        <div style={{fontSize:20,fontWeight:700,color:"#f1f5f9",marginBottom:8}}>AI Question Engine</div>
+        <div style={{fontSize:14,color:"#64748b",animation:"pulse 1.5s ease-in-out infinite"}}>{loadMsg}</div>
+      </div>
+      <div style={{width:280,height:4,background:"#1e1e3a",borderRadius:99,overflow:"hidden"}}>
+        <div style={{height:"100%",background:"linear-gradient(90deg,#f97316,#a78bfa,#f97316)",backgroundSize:"200% 100%",animation:"shimmer 1.5s linear infinite",borderRadius:99}}/>
+      </div>
+      <div style={{fontSize:12,color:"#475569"}}>Generating TNPSC-level questions via OpenRouter…</div>
+    </div>
+  );
+
+  // ── DASHBOARD ──────────────────────────────────────────────────────────────
+  if(phase==="dashboard") return (
+    <div style={{minHeight:"100vh",background:"#080810",fontFamily:"'Sora',sans-serif",color:"#f1f5f9"}}>
+      {showKeyModal && <ApiKeyModal onSave={k=>{setApiKey(k);setShowKeyModal(false);}}/>}
+      <div style={{position:"fixed",inset:0,backgroundImage:"radial-gradient(circle at 20% 20%, #f9731608 0%, transparent 60%), radial-gradient(circle at 80% 80%, #a78bfa08 0%, transparent 60%)",pointerEvents:"none"}}/>
+      <div style={{maxWidth:960,margin:"0 auto",padding:"24px 16px",position:"relative"}}>
+
+        {/* Header */}
+        <div style={{display:"flex",justifyContent:"flex-end",marginBottom:8}}>
+          <button onClick={()=>setShowKeyModal(true)}
+            style={{background:"#0d1117",border:"1px solid #1e1e3a",borderRadius:20,padding:"6px 14px",color:"#64748b",fontSize:12,cursor:"pointer",display:"flex",alignItems:"center",gap:6}}>
+            🔑 {apiKey?"Change API Key":"Set API Key"}
+          </button>
+        </div>
+
+        <div style={{textAlign:"center",marginBottom:40,animation:"fadeUp .6s ease"}}>
+          <div style={{display:"inline-flex",alignItems:"center",gap:8,background:"#f9731615",border:"1px solid #f9731630",borderRadius:30,padding:"6px 18px",fontSize:12,color:"#f97316",letterSpacing:2,textTransform:"uppercase",marginBottom:16}}>
+            <span>●</span> TNPSC Exam Preparation Platform
+          </div>
+          <h1 style={{fontSize:"clamp(28px,6vw,48px)",fontWeight:800,background:"linear-gradient(135deg,#f97316,#fbbf24,#f97316)",backgroundSize:"200%",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent",animation:"shimmer 3s linear infinite",marginBottom:8}}>
+            5000+ Question Bank
+          </h1>
+          <p style={{color:"#64748b",fontSize:15}}>AI-Powered · Adaptive Difficulty · Full TNPSC Syllabus</p>
+        </div>
+
+        {/* Stats Row */}
+        <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:12,marginBottom:32,animation:"fadeUp .7s ease"}}>
+          {[
+            {label:"Questions Attempted",val:stats.total||0,color:"#f97316",icon:"📝"},
+            {label:"Correct Answers",val:stats.correct||0,color:"#4ade80",icon:"✅"},
+            {label:"Test Sessions",val:stats.sessions||0,color:"#a78bfa",icon:"🎯"},
+            {label:"Win Streak",val:stats.streak||0,color:"#fbbf24",icon:"🔥"},
+          ].map(s=>(
+            <div key={s.label} style={{background:"#0d1117",border:"1px solid #1e1e3a",borderRadius:16,padding:"20px 16px",textAlign:"center"}}>
+              <div style={{fontSize:24,marginBottom:6}}>{s.icon}</div>
+              <Counter target={s.val} style={{fontSize:26,fontWeight:800,color:s.color,display:"block"}}/>
+              <div style={{fontSize:11,color:"#475569",marginTop:4}}>{s.label}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Accuracy Ring + Subject Bars */}
+        <div style={{display:"grid",gridTemplateColumns:"auto 1fr",gap:16,background:"#0d1117",border:"1px solid #1e1e3a",borderRadius:20,padding:"24px",marginBottom:28,animation:"fadeUp .8s ease"}}>
+          <div style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:8,paddingRight:24,borderRight:"1px solid #1e1e3a",minWidth:140}}>
+            <CircleProgress pct={globalPct} size={110} stroke={9} color="#f97316">
+              <div style={{textAlign:"center"}}>
+                <div style={{fontSize:24,fontWeight:800,color:"#f97316"}}>{globalPct}%</div>
+                <div style={{fontSize:10,color:"#64748b"}}>Accuracy</div>
+              </div>
+            </CircleProgress>
+            <div style={{fontSize:12,color:"#64748b",textAlign:"center"}}>Overall Performance</div>
+          </div>
+          <div style={{flex:1,paddingLeft:8}}>
+            <div style={{fontSize:13,fontWeight:600,color:"#94a3b8",marginBottom:14,letterSpacing:1,textTransform:"uppercase"}}>Subject-wise Score</div>
+            {SUBJECTS.slice(0,6).map(s=>{
+              const d=stats.bySubject?.[s.label]||{c:0,t:0};
+              return <MiniBar key={s.id} label={s.label.split(" ").slice(0,2).join(" ")} correct={d.c} total={d.t} color={s.color}/>;
+            })}
+          </div>
+        </div>
+
+        {/* Mode Selection */}
+        <div style={{marginBottom:28,animation:"fadeUp .85s ease"}}>
+          <div style={{fontSize:13,fontWeight:700,color:"#94a3b8",letterSpac
